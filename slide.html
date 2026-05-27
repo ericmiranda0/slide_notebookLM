@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Biblioteca PptxGenJS para gerar arquivos .pptx reais -->
+    <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+    <!-- Arquivo de configuração de prompts externo -->
+    <script src="config.js"></script>
+    <title>Gerador de Slides Secos e Precisos</title>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; margin: 0; background-color: #f4f4f9; color: #333; display: block; overflow-x: hidden; }
+        
+        .app-wrapper { max-width: 900px; margin: 40px auto; padding: 0 20px; }
+        
+        /* Guia de Uso como Card Superior */
+        .guide-card { background: #001529; color: #fff; padding: 25px; border-radius: 12px; margin-bottom: 30px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .guide-card h2 { font-size: 18px; color: #1890ff; margin-top: 0; border-bottom: 1px solid #1890ff33; padding-bottom: 10px; }
+        .guide-card ol { padding-left: 20px; font-size: 14px; line-height: 1.6; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 40px; }
+        .guide-card li { margin-bottom: 5px; }
+        .warning-box { background: #fffbe6; border: 1px solid #ffe58f; color: #856404; padding: 12px; border-radius: 6px; font-size: 13px; margin-top: 15px; }
+
+        /* Área Principal */
+        .container { background: white; padding: 40px; border-radius: 12px; box-shadow: 0 2px 15px rgba(0,0,0,0.05); }
+        
+        h1 { font-size: 20px; margin-bottom: 5px; color: #000; }
+        p { font-size: 14px; color: #666; margin-top: 0; margin-bottom: 15px; }
+        textarea { width: 100%; height: 180px; padding: 15px; box-sizing: border-box; border: 1px solid #ddd; border-radius: 8px; font-family: 'Consolas', monospace; resize: vertical; margin-bottom: 10px; transition: border-color 0.3s; }
+        textarea:focus { outline: none; border-color: #007bff; }
+        
+        .buttons { margin: 15px 0; display: flex; flex-wrap: wrap; gap: 10px; }
+        button { padding: 12px 20px; font-size: 14px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; transition: all 0.2s ease; }
+        button:active { transform: translateY(1px); }
+        
+        .btn-prompt { background-color: #007bff; color: #fff; }
+        .btn-prompt:hover { background-color: #0056b3; }
+        .btn-generate { background-color: #000; color: #fff; }
+        .btn-generate:hover { background-color: #333; }
+        
+        /* Botões com visibilidade suave para evitar pulos */
+        .btn-download { background-color: #28a745; color: #fff; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+        .btn-pdf { background-color: #dc3545; color: #fff; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+        .visible { opacity: 1; pointer-events: auto; }
+        
+        #preview { margin-top: 20px; }
+        .slide { background: #fff; border: 2px solid #000; padding: 40px; margin-bottom: 20px; min-height: 250px; display: flex; flex-direction: column; justify-content: flex-start; box-sizing: border-box; 
+                 animation: fadeIn 0.5s ease forwards; opacity: 0; }
+        
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .slide h2 { font-size: 26px; margin-top: 0; margin-bottom: 20px; color: #000; border-bottom: 2px solid #000; padding-bottom: 5px; }
+        .slide ul { font-size: 18px; line-height: 1.6; margin: 0; padding-left: 20px; color: #000; }
+        .slide li { margin-bottom: 12px; }
+        .slide table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 15px; color: #000; }
+        .slide th, .slide td { border: 1px solid #000; padding: 8px; text-align: left; }
+        .slide th { background-color: #eee; font-weight: bold; }
+        .slide pre { font-family: monospace; font-size: 16px; white-space: pre-wrap; background: #fafafa; padding: 15px; border: 1px dashed #ccc; }
+
+        /* Estilos para Impressão (PDF) */
+        @media print {
+            body { background: white; display: block; }
+            .guide-card, .container > h1, .container > p, .buttons, textarea { display: none !important; }
+            .app-wrapper { margin: 0; max-width: 100%; padding: 0; }
+            .container { box-shadow: none; max-width: 100%; padding: 0; }
+            .slide { page-break-after: always; border: 1px solid #eee; margin: 0; height: 100vh; }
+        }
+
+        /* Modal e Blur Background */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(8px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+        }
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            text-align: center;
+            width: 320px;
+            animation: fadeIn 0.3s ease;
+        }
+        .modal-content input {
+            width: 100%;
+            padding: 12px 20px;
+            margin: 20px 0;
+            border-radius: 25px;
+            border: 1px solid #ddd;
+            font-size: 14px;
+            outline: none;
+            box-sizing: border-box;
+            text-align: center;
+        }
+        .modal-content input:focus { border-color: #007bff; }
+
+        @media (max-width: 768px) {
+            .guide-card ol { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-wrapper">
+    <div class="guide-card">
+        <h2>Guia de Uso</h2>
+        <ol>
+            <li><b>Configuração:</b> Use o botão 1 no chat do NotebookLM.</li>
+            <li><b>Ajuste:</b> Mude a resposta para <b>"Mais longo"</b>.</li>
+            <li><b>Geração:</b> Use o botão 2 com seu [TEMA].</li>
+            <li><b>Visualização:</b> Cole a resposta da IA na caixa abaixo.</li>
+        </ol>
+        <div class="warning-box">
+            <strong>⚠️ Atenção:</strong> Verifique se os nomes dos arquivos no caderno estão claros para evitar confusão da IA.
+        </div>
+    </div>
+
+    <div class="container">
+        <h1>Gerador de Slides Profissionais</h1>
+        <p>Transforme o conteúdo técnico do seu caderno em apresentações estruturadas.</p>
+        
+        <div class="buttons" style="margin-bottom: 10px;">
+            <button class="btn-prompt" onclick="copyConfigPrompt()"> 1. Copiar Configuração</button>
+            <button class="btn-prompt" style="background-color: #17a2b8;" onclick="copyGenerationPrompt()"> 2. Copiar Comando</button>
+        </div>
+
+        <textarea id="inputText" placeholder="Cole aqui a resposta gerada pelo NotebookLM..."></textarea>
+        
+        <div class="buttons">
+            <button class="btn-generate" onclick="generateSlides()">Gerar Visualização</button>
+            <button id="downloadBtn" class="btn-download" onclick="downloadPPTX()">Baixar PowerPoint (.pptx)</button>
+            <button id="pdfBtn" class="btn-pdf" onclick="window.print()">Salvar como PDF</button>
+        </div>
+
+        <div id="preview"></div>
+    </div>
+</div>
+
+<!-- Modal para Renomear Arquivo -->
+<div id="filenameModal" class="modal-overlay">
+    <div class="modal-content">
+        <h3 style="margin:0; font-size: 18px;">Baixar Apresentação</h3>
+        <p style="font-size: 13px; color: #666; margin: 10px 0 0 0;">Como deseja salvar seu arquivo?</p>
+        <input type="text" id="filenameInput" placeholder="renomeie o arquivo" value="Apresentacao_Gerada">
+        <div class="buttons" style="justify-content: center; margin-bottom: 0;">
+            <button class="btn-generate" style="background-color: #6c757d;" onclick="closeModal()">Cancelar</button>
+            <button class="btn-download visible" style="opacity:1; pointer-events:auto;" onclick="confirmDownload()">Baixar</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentSlidesData = [];
+
+    function copyConfigPrompt() {
+        const prompt = typeof APP_PROMPTS !== 'undefined' ? APP_PROMPTS.configPrompt : "Erro: config.js não encontrado.";
+
+        navigator.clipboard.writeText(prompt).then(() => {
+            alert('Configuração de conversa copiada! Cole no chat do NotebookLM antes de começar.');
+        }).catch(err => {
+            alert('Erro ao copiar. Copie manualmente.');
+        });
+    }
+
+    function copyGenerationPrompt() {
+        const prompt = typeof APP_PROMPTS !== 'undefined' ? APP_PROMPTS.generationPrompt : "Erro: config.js não encontrado.";
+
+        navigator.clipboard.writeText(prompt).then(() => {
+            alert('Comando de slides copiado! Não esqueça de substituir [TEMA] pelo seu assunto no chat.');
+        }).catch(err => {
+            alert('Erro ao copiar. Copie manualmente.');
+        });
+    }
+
+    function formatTextHTML(text) {
+        // Converte marcações básicas de negrito (**texto**) e itálico (*texto*)
+        return text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                   .replace(/\*(.*?)\*/g, '<em>$1</em>');
+    }
+
+    function generateSlides() {
+        const text = document.getElementById('inputText').value;
+        const previewDiv = document.getElementById('preview');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const pdfBtn = document.getElementById('pdfBtn');
+        
+        previewDiv.innerHTML = '';
+        currentSlidesData = [];
+
+        if (!text.trim()) {
+            alert('Por favor, cole a resposta estruturada da IA primeiro.');
+            return;
+        }
+
+        // Divide o texto no indicador de novo slide (##), separador horizontal (---) ou palavra "Slide"
+        const rawBlocks = text.split(/(?:\n|^)(?:---+|Slide:?)\s*(?:\n|$)|(?=\n## )|(?=^## )/i).filter(b => b.trim());
+
+        rawBlocks.forEach(block => {
+            const lines = block.split('\n').map(line => line.trim()).filter(line => line.length > 0);
+            if (lines.length === 0) return;
+
+            let title = "Slide";
+            let bullets = [];
+            let isMapMental = false;
+            let mapText = "";
+            let titleFound = false;
+
+            lines.forEach(line => {
+                // Ignora linhas de controle de slide que sobraram no bloco
+                if (line.match(/^---+\s*$/) || line.match(/^Slide:?\s*$/i)) return;
+
+                // Prioriza títulos explícitos com ##
+                if (!titleFound && line.startsWith('## ')) {
+                    title = line.replace('## ', '').trim();
+                    titleFound = true;
+                    if (title.toUpperCase().includes("MAPA MENTAL")) {
+                        isMapMental = true;
+                    }
+                    return;
+                }
+                
+                // Caso não tenha título com ##, a primeira linha que não for lista/tabela/subtítulo vira o título
+                if (!titleFound && !line.startsWith('### ') && !line.includes('|') && !line.match(/^([•\-\*\+\◦]|(\d+(\.\d+)*[\.\)\:]?))\s+/)) {
+                    title = line;
+                    titleFound = true;
+                    return;
+                }
+
+                if (line.startsWith('### ')) {
+                    bullets.push({ type: 'subheading', data: line.replace('### ', '').trim() });
+                } else {
+                    // Processa linhas de tabela
+                    if (line.includes('|')) {
+                        if (line.includes('---')) return; // Ignora separadores de Markdown (| :--- |)
+                        const row = line.split('|').map(c => c.trim()).filter((c, i, a) => !((i === 0 || i === a.length - 1) && c === ""));
+                        if (row.length > 0) {
+                            bullets.push({ type: 'table', data: row });
+                            return;
+                        }
+                    }
+
+                // Remove marcadores: •, -, *, +, ◦ e numerações (1., 1.1, 1), 1:)
+                let cleanLine = line.replace(/^([•\-\*\+\◦]|(\d+(\.\d+)*[\.\)\:]?))\s+/, '').trim();
+                    if (cleanLine) {
+                        bullets.push({ type: 'bullet', data: cleanLine });
+                        mapText += line + "\n";
+                    }
+                }
+            });
+
+            currentSlidesData.push({ title, bullets, isMapMental, mapText });
+
+            // Renderiza na tela seguindo o padrão limpo e seco
+            const slideDom = document.createElement('div');
+            slideDom.className = 'slide';
+            
+            const h2 = document.createElement('h2');
+            h2.innerText = title;
+            slideDom.appendChild(h2);
+
+            if (isMapMental) {
+                const pre = document.createElement('pre');
+                pre.innerText = mapText;
+                slideDom.appendChild(pre);
+            } else if (bullets.length > 0) {
+                let activeTable = null;
+                let activeUl = null;
+
+                bullets.forEach(item => {
+                    if (item.type === 'subheading') {
+                        activeUl = null;
+                        activeTable = null;
+                        const h3 = document.createElement('h3');
+                        h3.style.fontSize = '20px';
+                        h3.style.margin = '15px 0 10px 0';
+                        h3.style.color = '#333';
+                        h3.innerHTML = formatTextHTML(item.data);
+                        slideDom.appendChild(h3);
+                    } else if (item.type === 'table') {
+                        activeUl = null;
+                        if (!activeTable) {
+                            activeTable = document.createElement('table');
+                            slideDom.appendChild(activeTable);
+                        }
+                        const tr = document.createElement('tr');
+                        item.data.forEach(cell => {
+                            const cellEl = document.createElement(activeTable.rows.length === 0 ? 'th' : 'td');
+                            cellEl.innerHTML = formatTextHTML(cell);
+                            tr.appendChild(cellEl);
+                        });
+                        activeTable.appendChild(tr);
+                    } else {
+                        activeTable = null;
+                        if (!activeUl) {
+                            activeUl = document.createElement('ul');
+                            slideDom.appendChild(activeUl);
+                        }
+                        const li = document.createElement('li');
+                        li.innerHTML = formatTextHTML(item.data);
+                        activeUl.appendChild(li);
+                    }
+                });
+            }
+
+            previewDiv.appendChild(slideDom);
+        });
+
+        if (currentSlidesData.length > 0) {
+            downloadBtn.classList.add('visible');
+            pdfBtn.classList.add('visible');
+        }
+    }
+
+    function downloadPPTX() {
+        if (currentSlidesData.length === 0) return;
+        document.getElementById('filenameModal').style.display = 'flex';
+        document.getElementById('filenameInput').select();
+    }
+
+    function closeModal() {
+        document.getElementById('filenameModal').style.display = 'none';
+    }
+
+    function confirmDownload() {
+        const filenameInput = document.getElementById('filenameInput').value.trim();
+        const finalName = filenameInput || 'Apresentacao_Gerada';
+        closeModal();
+
+        try {
+            const pres = new PptxGenJS();
+            pres.layout = 'LAYOUT_16x9';
+
+            currentSlidesData.forEach((slideData) => {
+                const slide = pres.addSlide();
+                
+                slide.addText(slideData.title, { 
+                    x: 0.5, y: 0.3, w: '90%', h: 0.8, 
+                    fontSize: 32, bold: true, color: '363636',
+                    align: 'left', valign: 'middle'
+                });
+
+                if (slideData.isMapMental) {
+                    slide.addText(slideData.mapText, { 
+                        x: 0.5, y: 1.2, w: '90%', h: 4.5, 
+                        fontSize: 14, fontFace: 'Courier New',
+                        valign: 'top', color: '363636'
+                    });
+                } else {
+                    let bulletItems = [];
+                    let tableData = [];
+
+                    slideData.bullets.forEach(item => {
+                        if (item.type === 'subheading') {
+                            const cleanText = item.data.replace(/\*\*(.*?)\*\*/g, '$1').replace(/\*(.*?)\*/g, '$1');
+                            bulletItems.push({ text: cleanText, options: { fontSize: 20, bold: true, breakLine: true } });
+                        } else if (item.type === 'table') {
+                            tableData.push(item.data.map(cell => String(cell).replace(/\*\*(.*?)\*\*/g, '$1').replace(/\*(.*?)\*/g, '$1')));
+                        } else {
+                            const cleanText = item.data.replace(/\*\*(.*?)\*\*/g, '$1').replace(/\*(.*?)\*/g, '$1');
+                            bulletItems.push({ text: cleanText, options: { bullet: true, breakLine: true } });
+                        }
+                    });
+
+                    if (bulletItems.length > 0) {
+                        slide.addText(bulletItems, { x: 0.5, y: 1.2, w: '90%', fontSize: 18, color: '363636', valign: 'top' });
+                    }
+
+                    if (tableData.length > 0) {
+                        const tableY = bulletItems.length > 0 ? (1.5 + (Math.min(bulletItems.length, 5) * 0.5)) : 1.2;
+                        slide.addTable(tableData, { 
+                            x: 0.5, y: tableY, w: 9, 
+                            border: { pt: 0.5, color: '363636' }, fontSize: 12,
+                            autoPage: true, autoPageHeader: true 
+                        });
+                    }
+                }
+            });
+
+            pres.writeFile({ fileName: finalName.endsWith('.pptx') ? finalName : finalName + '.pptx' });
+        } catch (err) {
+            console.error("Erro na geração do PPTX:", err);
+            alert("Falha ao gerar o download: " + err.message);
+        }
+    }
+</script>
+</body>
+</html>
